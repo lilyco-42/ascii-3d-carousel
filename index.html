@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASCII & 3D 旋转木马</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131823;
+    --border: #252f45;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #f59e0b;
+    --accent2: #38bdf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 50% 0%, #1a2035 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 14px 28px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    background: linear-gradient(90deg, #fbbf24, #fb7185, #38bdf8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .tab {
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tab:hover { color: var(--text); border-color: #3d4d6e; }
+  .tab.active {
+    background: linear-gradient(135deg, #f59e0b22, #38bdf822);
+    border-color: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 18px #f59e0b26;
+  }
+  .stage {
+    width: 100%;
+    max-width: 960px;
+    background: #070a0f;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.05);
+    overflow: hidden;
+  }
+  .stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: #0f141e;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .dots { display: flex; gap: 6px; align-items: center; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.r { background: #ef4444; }
+  .dot.y { background: #f59e0b; }
+  .dot.g { background: #22c55e; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #1a2232;
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent2); }
+  label.slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  input[type="range"] {
+    width: 84px;
+    accent-color: var(--accent);
+  }
+  .screen-wrap {
+    padding: 16px 20px;
+    overflow-x: auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 500px;
+    position: relative;
+  }
+  pre#screen {
+    font-family: "JetBrains Mono", "Fira Code", "Cascadia Mono", "DejaVu Sans Mono", monospace;
+    font-size: 13.5px;
+    line-height: 1.18;
+    white-space: pre;
+    color: #d1e3ff;
+    text-shadow: 0 0 10px rgba(56, 189, 248, 0.12);
+    user-select: text;
+  }
+  #three-wrap {
+    width: 100%;
+    height: 520px;
+    display: none;
+    position: relative;
+    background: radial-gradient(circle at 50% 35%, #1d2542 0%, #090c16 75%);
+  }
+  #three-wrap canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    outline: none;
+  }
+  .three-hint {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.68);
+    background: rgba(11,14,20,0.55);
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.12);
+    pointer-events: none;
+  }
+  .caption {
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--muted);
+    max-width: 960px;
+    text-align: center;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>小猫 &amp; 小狗 · 旋转木马五部曲</h1>
+    <p>V1~V4 为 ASCII 字符画演进，V5 为 Three.js 真实 3D 场景（可拖拽旋转视角）</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab" data-mode="1">V1 静态猫狗</button>
+    <button class="tab" data-mode="2">V2 静态木马</button>
+    <button class="tab" data-mode="3">V3 3D 字符</button>
+    <button class="tab" data-mode="4">V4 彩色字符</button>
+    <button class="tab active" data-mode="5">V5 Three.js 真 3D</button>
+  </div>
+
+  <div class="stage">
+    <div class="stage-bar">
+      <div class="dots">
+        <span class="dot r"></span>
+        <span class="dot y"></span>
+        <span class="dot g"></span>
+        <span id="status" style="margin-left:8px;">V5 · Three.js 真实 3D 旋转木马</span>
+      </div>
+      <div class="controls">
+        <button class="btn" id="togglePlay">暂停</button>
+        <label class="slider-wrap" id="speedWrap">
+          转速 <input type="range" id="speed" min="0.2" max="2.5" step="0.1" value="1.0">
+        </label>
+        <button class="btn" id="copyBtn" style="display:none;">复制当前帧</button>
+        <button class="btn" id="resetCam">重置视角</button>
+      </div>
+    </div>
+    <div class="screen-wrap" id="ascii-wrap" style="display:none;">
+      <pre id="screen"></pre>
+    </div>
+    <div id="three-wrap" style="display:block;">
+      <div class="three-hint">左键拖拽旋转视角 · 滚轮缩放 · 右键平移</div>
+    </div>
+  </div>
+
+  <p class="caption" id="caption">
+    V5：Three.js 实时渲染的游乐园旋转木马，含红白金边圆顶彩棚、闪烁彩灯串、四只可爱圆润的小马，以及真正的四足小橘猫、粉白猫与柴犬/金毛小狗造型（非人形）。
+  </p>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const V1_ART = String.raw`
+        /\_/\                                / \__
+       ( o.o )                              (    @\___
+        > ^ <           " 喵~ 汪! "         /         O
+      (  uu  )__/)                        _(    (____/
+       "=="=="~"'                         "=="===="  U
+
+     [ 四足小橘猫 ]                        [ 四足小柴犬 ]
+`;
+
+const V2_ART = String.raw`
+                        .---.
+                    .--'  *  '--.
+                .--'  /  |  \  '--.
+            .--'  /   /  |  \   \  '--.
+        .--'____/____/___|___\____\____'--.
+       |  ~  o  ~  o  ~  o  ~  o  ~  o  ~  |
+       '-----------------------------------'
+          ||           ||           ||
+          ||  /\_/\    ||   / \__   ||
+          || ( o.o )   ||  (   @\   ||
+          ||  > ^ <    ||  /    O   ||
+       ___||_( uu )__  ||__(___/____||___
+      /   || [====>~   || [====>~   ||   \
+     |   _||  /  \     ||  /  \     ||_   |
+     |  / || /    \    || /    \    || \  |
+     | /__||/______\___||/______\___||__\ |
+      \__________________________________/
+       |   *   *   *   *   *   *   *   * |
+       '================================='
+         小猫 & 小狗 · 游乐园旋转木马 (V2)
+`;
+
+const W = 82;
+const H = 28;
+const CX = 40;
+
+function escHtml(ch) {
+  if (ch === '<') return '&lt;';
+  if (ch === '>') return '&gt;';
+  if (ch === '&') return '&amp;';
+  return ch;
+}
+
+function renderCarousel(angle, colored) {
+  const ch = Array.from({ length: H }, () => Array(W).fill(' '));
+  const col = Array.from({ length: H }, () => Array(W).fill('#d1e3ff'));
+  const zbuf = Array.from({ length: H }, () => Array(W).fill(-999));
+
+  function plot(x, y, z, c, color) {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    if (xi < 0 || xi >= W || yi < 0 || yi >= H) return;
+    if (z >= zbuf[yi][xi]) {
+      zbuf[yi][xi] = z;
+      ch[yi][xi] = c;
+      if (color) col[yi][xi] = color;
+    }
+  }
+  function drawStr(x, y, z, str, color) {
+    for (let i = 0; i < str.length; i++) {
+      if (str[i] !== ' ') plot(x + i, y, z, str[i], color);
+    }
+  }
+
+  const stars = [
+    [6, 2], [14, 4], [22, 1], [60, 2], [68, 4], [75, 1],
+    [10, 10], [72, 11], [4, 20], [77, 19], [16, 24], [65, 25]
+  ];
+  for (let i = 0; i < stars.length; i++) {
+    const [sx, sy] = stars[i];
+    plot(sx, sy, -50, Math.sin(angle * 2.5 + i * 1.7) > 0.25 ? '*' : '.', colored ? (i % 2 ? '#fde047' : '#93c5fd') : '#556');
+  }
+
+  const coneTopY = 2, coneBaseY = 9, coneRx = 26, coneRy = 3.2;
+  plot(CX, coneTopY - 1, 2, '★', colored ? '#fde047' : '#fff');
+  plot(CX, coneTopY, 2, '|', colored ? '#fbbf24' : '#ddd');
+
+  for (let s = 0; s <= 18; s++) {
+    const t = s / 18;
+    const rx = 1 + t * coneRx;
+    const ry = 0.2 + t * coneRy;
+    const cy = coneTopY + t * (coneBaseY - coneTopY);
+    const steps = Math.max(16, Math.round(rx * 3.5));
+    for (let k = 0; k < steps; k++) {
+      const th = (k / steps) * Math.PI * 2;
+      const x = CX + Math.cos(th) * rx;
+      const z = Math.sin(th);
+      const y = cy + z * ry;
+      const stripe = Math.floor(((th + angle) / (Math.PI * 2) * 8) % 8 + 8) % 8;
+      const isAlt = stripe % 2 === 0;
+      const glyph = s === 18 ? '=' : (isAlt ? '#' : '-');
+      const color = s === 18
+        ? (colored ? (k % 3 === 0 ? '#fde047' : '#fb7185') : '#fff')
+        : (colored ? (isAlt ? '#f43f5e' : '#fef3c7') : (isAlt ? '#e2e8f0' : '#94a3b8'));
+      plot(x, y, z * 10 + 1, glyph, color);
+    }
+  }
+  for (let k = 0; k < 16; k++) {
+    const th = angle + (k / 16) * Math.PI * 2;
+    const x = CX + Math.cos(th) * coneRx;
+    const z = Math.sin(th);
+    const y = coneBaseY + z * coneRy + 1;
+    plot(x, y, z * 10 + 2, 'o', colored ? ['#fde047', '#38bdf8', '#fb7185', '#4ade80'][k % 4] : '#fff');
+  }
+
+  const deckY = 23, deckRx = 26, deckRy = 3.2;
+  for (let r = 0.25; r <= 1.01; r += 0.15) {
+    const steps = Math.round(deckRx * r * 4);
+    for (let k = 0; k < steps; k++) {
+      const th = (k / steps) * Math.PI * 2;
+      const x = CX + Math.cos(th) * deckRx * r;
+      const z = Math.sin(th);
+      const y = deckY + z * deckRy * r;
+      const seg = Math.floor(((th + angle) / (Math.PI * 2) * 8) % 8 + 8) % 8;
+      const glyph = r > 0.9 ? '=' : (seg % 2 === 0 ? '.' : ':');
+      const color = colored ? (r > 0.9 ? '#f59e0b' : (seg % 2 === 0 ? '#38bdf8' : '#818cf8')) : (r > 0.9 ? '#e2e8f0' : '#64748b');
+      plot(x, y, z * 10 - 2, glyph, color);
+    }
+  }
+  for (let k = 0; k < 90; k++) {
+    const th = (k / 90) * Math.PI;
+    const x = CX + Math.cos(th) * deckRx;
+    const z = Math.sin(th);
+    const seg = Math.floor(((th + angle) / (Math.PI * 2) * 8) % 8 + 8) % 8;
+    plot(x, deckY + z * deckRy + 1, z * 10 - 1, '|', colored ? (seg % 2 === 0 ? '#fbbf24' : '#f43f5e') : '#94a3b8');
+    plot(x, deckY + z * deckRy + 2, z * 10 - 1, '_', colored ? '#f59e0b' : '#cbd5e1');
+  }
+  for (let y = coneBaseY + 1; y < deckY; y++) {
+    plot(CX - 1, y, 0, '|', colored ? '#fde047' : '#cbd5e1');
+    plot(CX,     y, 0, (y % 2 === 0 ? 'I' : '|'), colored ? '#f59e0b' : '#e2e8f0');
+    plot(CX + 1, y, 0, '|', colored ? '#fde047' : '#cbd5e1');
+  }
+
+  const items = [
+    { offset: 0, horseColor: '#f472b6', riderColor: '#fb923c', front: [' /\\_/\\ ', '( o.o )', '=(uu )~', '[====>~'], back: [' /\\_/\\ ', '(  -  )', '~( uu)=', '~<====]'] },
+    { offset: Math.PI / 2, horseColor: '#38bdf8', riderColor: '#fde047', front: [' / \\__ ', '(  @\\__', '(___/\\~', '[====>~'], back: [' __/ \\ ', '__/@  )', '~/\\___)', '~<====]'] },
+    { offset: Math.PI, horseColor: '#a78bfa', riderColor: '#f9a8d4', front: [' /\\_/\\ ', '( ^.^ )', '=(uu )~', '[====>~'], back: [' /\\_/\\ ', '(  =  )', '~( uu)=', '~<====]'] },
+    { offset: Math.PI * 1.5, horseColor: '#4ade80', riderColor: '#fcd34d', front: [' / \\__ ', '(  ^\\__', '(___/\\~', '[====>~'], back: [' __/ \\ ', '__/^  )', '~/\\___)', '~<====]'] }
+  ];
+  const poleRx = 18, poleRy = 2.4;
+  for (const it of items) {
+    const th = angle + it.offset;
+    const x = CX + Math.cos(th) * poleRx;
+    const z = Math.sin(th);
+    const zDepth = z * 20;
+    const yTop = coneBaseY + z * poleRy;
+    const yBot = deckY + z * poleRy;
+    for (let y = Math.round(yTop); y <= Math.round(yBot); y++) {
+      plot(x, y, zDepth, '|', colored ? '#fbbf24' : (z > 0 ? '#fff' : '#778'));
+    }
+    const bob = Math.sin(angle * 3 + it.offset * 2) * 1.6;
+    const spriteY = Math.round((yTop + yBot) / 2 - 1.5 + bob);
+    const sprite = Math.cos(th) >= 0 ? it.front : it.back;
+    for (let row = 0; row < sprite.length; row++) {
+      const c = colored ? (row === sprite.length - 1 ? it.horseColor : it.riderColor) : (z > 0 ? '#f8fafc' : '#8b9bb4');
+      drawStr(x - Math.floor(sprite[row].length / 2), spriteY + row, zDepth + 0.5, sprite[row], c);
+    }
+    plot(x - 2, spriteY + 4, zDepth + 0.3, '/', colored ? it.horseColor : (z > 0 ? '#fff' : '#778'));
+    plot(x + 2, spriteY + 4, zDepth + 0.3, '\\', colored ? it.horseColor : (z > 0 ? '#fff' : '#778'));
+  }
+
+  if (!colored) return ch.map(r => r.join('')).join('\n');
+  return ch.map((row, y) => {
+    let html = '', cur = '';
+    for (let x = 0; x < W; x++) {
+      if (row[x] === ' ') { html += ' '; continue; }
+      const c = col[y][x];
+      if (c !== cur) {
+        if (cur) html += '</span>';
+        html += `<span style="color:${c}">`;
+        cur = c;
+      }
+      html += escHtml(row[x]);
+    }
+    if (cur) html += '</span>';
+    return html;
+  }).join('\n');
+}
+
+// ============================================================
+// V5: Three.js Real 3D Carousel with True Quadruped Cat & Dog
+// ============================================================
+const threeWrap = document.getElementById('three-wrap');
+let renderer, scene, camera, controls, carouselGroup;
+const bulbMats = [];
+const polePivots = [];
+let threeInitialized = false;
+
+function initThree() {
+  if (threeInitialized) return;
+  threeInitialized = true;
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x0c1022, 0.022);
+
+  camera = new THREE.PerspectiveCamera(42, threeWrap.clientWidth / threeWrap.clientHeight, 0.1, 100);
+  camera.position.set(0, 6.2, 16.5);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(threeWrap.clientWidth, threeWrap.clientHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  threeWrap.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.target.set(0, 2.7, 0);
+  controls.minDistance = 6;
+  controls.maxDistance = 30;
+  controls.maxPolarAngle = Math.PI * 0.49;
+
+  // Lighting
+  const hemi = new THREE.HemisphereLight(0xc7d2fe, 0x1e293b, 0.95);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(0xfff4d6, 1.8);
+  keyLight.position.set(8, 15, 10);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 2;
+  keyLight.shadow.camera.far = 35;
+  keyLight.shadow.camera.left = -10;
+  keyLight.shadow.camera.right = 10;
+  keyLight.shadow.camera.top = 10;
+  keyLight.shadow.camera.bottom = -10;
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.9);
+  rimLight.position.set(-10, 8, -10);
+  scene.add(rimLight);
+
+  const warmInner = new THREE.PointLight(0xffb74d, 2.2, 16);
+  warmInner.position.set(0, 5.2, 0);
+  scene.add(warmInner);
+
+  // Ground plane
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(28, 64),
+    new THREE.MeshStandardMaterial({ color: 0x11172a, roughness: 0.9, metalness: 0.1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Subtle decorative starry sky dots
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = [];
+  for (let i = 0; i < 240; i++) {
+    const r = 18 + Math.random() * 24;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI * 0.48;
+    starPos.push(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi) + 2, r * Math.sin(phi) * Math.sin(theta));
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xfef08a, size: 0.18, transparent: true, opacity: 0.8 }));
+  scene.add(stars);
+
+  // Carousel Group
+  carouselGroup = new THREE.Group();
+  scene.add(carouselGroup);
+
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.78, roughness: 0.25 });
+  const redMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45, metalness: 0.1 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5, metalness: 0.05 });
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.45, metalness: 0.15 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.65, roughness: 0.3 });
+
+  // Lower step & main platform deck
+  const baseStep = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.28, 48), redMat);
+  baseStep.position.y = 0.14;
+  baseStep.receiveShadow = true;
+  carouselGroup.add(baseStep);
+
+  const mainDeck = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.3, 0.36, 48), creamMat);
+  mainDeck.position.y = 0.46;
+  mainDeck.receiveShadow = true;
+  carouselGroup.add(mainDeck);
+
+  const deckRim = new THREE.Mesh(new THREE.TorusGeometry(5.22, 0.1, 16, 64), goldMat);
+  deckRim.rotation.x = Math.PI / 2;
+  deckRim.position.y = 0.64;
+  carouselGroup.add(deckRim);
+
+  // Center patterned drum pillar
+  const centerCol = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 5.1, 24), creamMat);
+  centerCol.position.y = 3.18;
+  centerCol.castShadow = true;
+  carouselGroup.add(centerCol);
+
+  for (let i = 0; i < 6; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.06, 10, 32), goldMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 1.0 + i * 0.85;
+    carouselGroup.add(ring);
+  }
+  const centerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.5, 0.5, 24), deckMat);
+  centerSkirt.position.y = 0.88;
+  carouselGroup.add(centerSkirt);
+
+  // Striped Canopy Cone (16 alternating wedges)
+  const canopyY = 5.65;
+  const canopyR = 5.6;
+  const canopyH = 2.6;
+  const wedges = 16;
+  const wedgeAngle = (Math.PI * 2) / wedges;
+  for (let i = 0; i < wedges; i++) {
+    const geo = new THREE.ConeGeometry(canopyR, canopyH, 2, 1, false, i * wedgeAngle, wedgeAngle);
+    const mat = i % 2 === 0 ? redMat : creamMat;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.y = canopyY + canopyH / 2;
+    mesh.castShadow = true;
+    carouselGroup.add(mesh);
+  }
+  // Scalloped valance skirt under canopy rim
+  const valance = new THREE.Mesh(new THREE.CylinderGeometry(canopyR, canopyR, 0.45, 48, 1, true), redMat);
+  valance.position.y = canopyY - 0.18;
+  valance.material = redMat.clone();
+  valance.material.side = THREE.DoubleSide;
+  carouselGroup.add(valance);
+
+  const canopyRim = new THREE.Mesh(new THREE.TorusGeometry(canopyR + 0.03, 0.12, 16, 64), goldMat);
+  canopyRim.rotation.x = Math.PI / 2;
+  canopyRim.position.y = canopyY;
+  carouselGroup.add(canopyRim);
+
+  // Spire & golden star topper
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, 1.1, 16), goldMat);
+  spire.position.y = canopyY + canopyH + 0.45;
+  carouselGroup.add(spire);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 24), goldMat);
+  orb.position.y = canopyY + canopyH + 1.05;
+  carouselGroup.add(orb);
+
+  // 24 glowing string bulbs around canopy rim
+  const bulbGeo = new THREE.SphereGeometry(0.11, 12, 12);
+  const bulbColors = [0xfef08a, 0xfb7185, 0x38bdf8, 0x4ade80];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const mat = new THREE.MeshStandardMaterial({
+      color: bulbColors[i % 4],
+      emissive: bulbColors[i % 4],
+      emissiveIntensity: 1.6,
+      roughness: 0.2
+    });
+    bulbMats.push({ mat, phase: i * 0.5 });
+    const bulb = new THREE.Mesh(bulbGeo, mat);
+    bulb.position.set(Math.cos(a) * (canopyR + 0.08), canopyY - 0.36, Math.sin(a) * (canopyR + 0.08));
+    carouselGroup.add(bulb);
+  }
+
+  // Helper: Build cute 3D Carousel Horse (pony)
+  function buildHorse(bodyHex, saddleHex, maneHex) {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.42 });
+    const saddleMat = new THREE.MeshStandardMaterial({ color: saddleHex, roughness: 0.5 });
+    const maneMat = new THREE.MeshStandardMaterial({ color: maneHex, roughness: 0.55 });
+    const hoofMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.35 });
+
+    // Torso (along X axis, facing +Z or +X; let's face +Z for tangent)
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.95, 8, 16), bodyMat);
+    torso.rotation.x = Math.PI / 2;
+    torso.castShadow = true;
+    g.add(torso);
+
+    // Saddle pad
+    const saddle = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.46, 0.56, 16, 1, false, 0, Math.PI), saddleMat);
+    saddle.rotation.x = Math.PI / 2;
+    saddle.rotation.z = Math.PI / 2;
+    saddle.position.y = 0.04;
+    g.add(saddle);
+
+    // Neck — tilted forward (+X rotation leans +Y toward +Z) from chest up to head base
+    const neck = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.62, 8, 12), bodyMat);
+    neck.position.set(0, 0.45, 0.58);
+    neck.rotation.x = 0.38;
+    neck.castShadow = true;
+    g.add(neck);
+
+    // Mane hugs the back (-Z) of the forward-leaning neck
+    const mane = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.62, 0.2), maneMat);
+    mane.position.set(0, 0.5, 0.37);
+    mane.rotation.x = 0.38;
+    mane.castShadow = true;
+    g.add(mane);
+
+    // Head group anchored right at the top of the neck — natural, untwisted horse posture!
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.82, 0.76);
+    headGroup.rotation.x = 0.25; // slight proud forward/down tilt
+    g.add(headGroup);
+
+    // Skull (rounded back of head)
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 14), bodyMat);
+    skull.scale.set(0.92, 1.0, 1.08);
+    skull.castShadow = true;
+    headGroup.add(skull);
+
+    // Tapered muzzle extending cleanly forward (+Z)
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.175, 0.46, 14), bodyMat);
+    muzzle.rotation.x = Math.PI / 2;
+    muzzle.position.set(0, -0.04, 0.26);
+    muzzle.castShadow = true;
+    headGroup.add(muzzle);
+
+    // Soft nose tip
+    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), new THREE.MeshStandardMaterial({ color: 0xfde2e4, roughness: 0.6 }));
+    noseTip.scale.set(1.0, 0.88, 0.7);
+    noseTip.position.set(0, -0.04, 0.49);
+    headGroup.add(noseTip);
+
+    // Forelock tuft
+    const forelock = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 8), maneMat);
+    forelock.position.set(0, 0.21, 0.08);
+    forelock.rotation.x = 0.65;
+    headGroup.add(forelock);
+
+    // Pointed ears perched cleanly on top of the skull
+    for (const sx of [-0.11, 0.11]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 8), bodyMat);
+      ear.position.set(sx, 0.26, -0.08);
+      ear.rotation.z = sx < 0 ? 0.16 : -0.16;
+      ear.rotation.x = -0.12;
+      headGroup.add(ear);
+    }
+
+    // Symmetrical eyes on sides of skull
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    for (const sx of [-0.17, 0.17]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), eyeMat);
+      eye.position.set(sx, 0.06, 0.12);
+      headGroup.add(eye);
+    }
+
+    // Flowing tail at rear (-Z)
+    const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.55, 6, 10), maneMat);
+    tail.position.set(0, -0.1, -0.82);
+    tail.rotation.x = -0.55;
+    g.add(tail);
+
+    // Four galloping legs — hoof is nested INSIDE each leg group so it ALWAYS stays attached!
+    const legCoords = [
+      [-0.24, -0.22,  0.46, -0.45],
+      [ 0.24, -0.22,  0.46, -0.22],
+      [-0.24, -0.22, -0.46,  0.35],
+      [ 0.24, -0.22, -0.46,  0.48]
+    ];
+    for (const [lx, ly, lz, rotX] of legCoords) {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, ly, lz);
+      legGroup.rotation.x = rotX;
+
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.56, 8, 12), bodyMat);
+      leg.position.y = -0.32;
+      leg.castShadow = true;
+      legGroup.add(leg);
+
+      const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.115, 0.14, 12), hoofMat);
+      hoof.position.y = -0.64;
+      hoof.castShadow = true;
+      legGroup.add(hoof);
+
+      g.add(legGroup);
+    }
+    return g;
+  }
+
+  // Helper: Build cute Quadruped Cat (non-humanoid!)
+  function buildCat(furHex, innerEarHex) {
+    const g = new THREE.Group();
+    const furMat = new THREE.MeshStandardMaterial({ color: furHex, roughness: 0.65 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.7 });
+    const pinkMat = new THREE.MeshStandardMaterial({ color: innerEarHex, roughness: 0.6 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    // Round horizontal quadruped body (lying/perched naturally on saddle)
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), furMat);
+    body.scale.set(0.95, 0.8, 1.25);
+    body.position.set(0, 0.18, -0.04);
+    body.castShadow = true;
+    g.add(body);
+
+    // Fluffy white belly/chest tuft
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 14), whiteMat);
+    chest.position.set(0, 0.14, 0.28);
+    g.add(chest);
+
+    // Cute big cat head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 18), furMat);
+    head.scale.set(1.08, 0.94, 0.95);
+    head.position.set(0, 0.5, 0.28);
+    head.castShadow = true;
+    g.add(head);
+
+    // Pointed triangular cat ears
+    for (const sx of [-0.18, 0.18]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 4), furMat);
+      ear.position.set(sx, 0.77, 0.26);
+      ear.rotation.z = sx < 0 ? 0.26 : -0.26;
+      ear.rotation.y = Math.PI / 4;
+      g.add(ear);
+      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 4), pinkMat);
+      inner.position.set(sx, 0.75, 0.31);
+      inner.rotation.z = sx < 0 ? 0.26 : -0.26;
+      inner.rotation.y = Math.PI / 4;
+      g.add(inner);
+    }
+
+    // Muzzle / cheeks
+    for (const sx of [-0.075, 0.075]) {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), whiteMat);
+      cheek.position.set(sx, 0.43, 0.54);
+      g.add(cheek);
+    }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), pinkMat);
+    nose.position.set(0, 0.47, 0.59);
+    g.add(nose);
+
+    // Eyes with white sparkle
+    for (const sx of [-0.11, 0.11]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), eyeMat);
+      eye.position.set(sx, 0.55, 0.54);
+      g.add(eye);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), shineMat);
+      shine.position.set(sx + 0.015, 0.57, 0.585);
+      g.add(shine);
+    }
+
+    // 4 short cute paws gripping saddle
+    const paws = [
+      [-0.2, 0.02,  0.22],
+      [ 0.2, 0.02,  0.22],
+      [-0.22, 0.02, -0.26],
+      [ 0.22, 0.02, -0.26]
+    ];
+    for (const [px, py, pz] of paws) {
+      const paw = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.14, 6, 10), whiteMat);
+      paw.rotation.x = Math.PI / 2;
+      paw.position.set(px, py, pz);
+      g.add(paw);
+    }
+
+    // Curved upright tail
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.22, -0.38),
+      new THREE.Vector3(0, 0.42, -0.58),
+      new THREE.Vector3(0, 0.68, -0.52),
+      new THREE.Vector3(0.06, 0.82, -0.44)
+    ]);
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 12, 0.055, 8, false), furMat);
+    g.add(tail);
+
+    return g;
+  }
+
+  // Helper: Build cute Quadruped Dog (Shiba / Golden style, non-humanoid!)
+  function buildDog(furHex, floppyEars) {
+    const g = new THREE.Group();
+    const furMat = new THREE.MeshStandardMaterial({ color: furHex, roughness: 0.68 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff3e0, roughness: 0.72 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.35 });
+    const tongueMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    // Sturdy quadruped body
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.46, 8, 16), furMat);
+    body.rotation.x = Math.PI / 2;
+    body.position.set(0, 0.19, -0.05);
+    body.castShadow = true;
+    g.add(body);
+
+    // Cream chest fur
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 14), creamMat);
+    chest.position.set(0, 0.16, 0.26);
+    g.add(chest);
+
+    // Dog head
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 18), furMat);
+    head.scale.set(1.04, 0.96, 1.0);
+    head.position.set(0, 0.5, 0.28);
+    head.castShadow = true;
+    g.add(head);
+
+    // Prominent dog snout
+    const snout = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.16, 8, 12), creamMat);
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(0, 0.43, 0.56);
+    g.add(snout);
+
+    // Black wet nose
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), noseMat);
+    nose.scale.set(1.2, 0.85, 0.9);
+    nose.position.set(0, 0.48, 0.69);
+    g.add(nose);
+
+    // Cute tiny happy tongue
+    const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 10), tongueMat);
+    tongue.scale.set(0.9, 1.15, 0.45);
+    tongue.position.set(0, 0.36, 0.64);
+    g.add(tongue);
+
+    // Ears (either upright Shiba ears or floppy Golden ears)
+    for (const sx of [-0.21, 0.21]) {
+      if (floppyEars) {
+        const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 6, 10), furMat);
+        ear.position.set(sx * 1.32, 0.48, 0.24);
+        ear.rotation.z = sx < 0 ? 0.35 : -0.35;
+        g.add(ear);
+      } else {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.24, 4), furMat);
+        ear.position.set(sx, 0.77, 0.24);
+        ear.rotation.z = sx < 0 ? 0.3 : -0.3;
+        ear.rotation.y = Math.PI / 4;
+        g.add(ear);
+      }
+    }
+
+    // Eyes with sparkle
+    for (const sx of [-0.12, 0.12]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 12), eyeMat);
+      eye.position.set(sx, 0.56, 0.54);
+      g.add(eye);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), shineMat);
+      shine.position.set(sx + 0.016, 0.58, 0.585);
+      g.add(shine);
+    }
+
+    // 4 sturdy dog paws
+    const paws = [
+      [-0.21, 0.02,  0.22],
+      [ 0.21, 0.02,  0.22],
+      [-0.22, 0.02, -0.28],
+      [ 0.22, 0.02, -0.28]
+    ];
+    for (const [px, py, pz] of paws) {
+      const paw = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.16, 6, 10), furMat);
+      paw.rotation.x = Math.PI / 2;
+      paw.position.set(px, py, pz);
+      g.add(paw);
+    }
+
+    // Fluffy curled dog tail
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.24, -0.4),
+      new THREE.Vector3(0, 0.44, -0.56),
+      new THREE.Vector3(0, 0.62, -0.46),
+      new THREE.Vector3(0, 0.56, -0.33)
+    ]);
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 12, 0.075, 8, false), furMat);
+    g.add(tail);
+
+    return g;
+  }
+
+  // Place 4 poles + horses + cat/dog riders
+  const setups = [
+    { angle: 0,               horse: [0xffffff, 0xf472b6, 0xf9a8d4], rider: () => buildCat(0xf59e0b, 0xfda4af) }, // Orange Cat
+    { angle: Math.PI * 0.5,   horse: [0xfef3c7, 0x38bdf8, 0x60a5fa], rider: () => buildDog(0xd97706, false) },     // Shiba Dog
+    { angle: Math.PI,         horse: [0xf3e8ff, 0xa78bfa, 0xc084fc], rider: () => buildCat(0xfce7f3, 0xf472b6) },  // Pink-white Cat
+    { angle: Math.PI * 1.5,   horse: [0xecfdf5, 0x34d399, 0x6ee7b7], rider: () => buildDog(0xeab308, true) }       // Golden Puppy
+  ];
+
+  const poleRadius = 3.7;
+  for (let i = 0; i < setups.length; i++) {
+    const s = setups[i];
+    const station = new THREE.Group();
+    station.position.set(Math.cos(s.angle) * poleRadius, 0, Math.sin(s.angle) * poleRadius);
+    station.rotation.y = -s.angle; // face tangent direction
+    carouselGroup.add(station);
+
+    // Brass vertical pole placed cleanly in FRONT of the rider (through the horse neck/front saddle area)
+    // so it NEVER pierces the cat or dog!
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5.1, 14), trimMat);
+    pole.position.set(0, 3.15, 0.52);
+    pole.castShadow = true;
+    station.add(pole);
+
+    // Moving rider+horse assembly
+    const pivot = new THREE.Group();
+    pivot.position.y = 2.4;
+    station.add(pivot);
+
+    const horse = buildHorse(...s.horse);
+    pivot.add(horse);
+
+    // Seat the quadruped cat/dog BEHIND the brass pole on the saddle pad, paws forward
+    const rider = s.rider();
+    rider.position.set(0, 0.42, -0.34);
+    pivot.add(rider);
+
+    polePivots.push({ pivot, phase: i * Math.PI * 0.5 });
+  }
+
+  window.addEventListener('resize', () => {
+    if (!threeInitialized) return;
+    const w = threeWrap.clientWidth;
+    const h = threeWrap.clientHeight;
+    if (w > 0 && h > 0) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+  });
+}
+
+// ============================================================
+// UI State
+// ============================================================
+let mode = 5;
+let playing = true;
+let angle = 0;
+let speed = 1.0;
+let lastPlainText = V1_ART;
+
+const screen = document.getElementById('screen');
+const asciiWrap = document.getElementById('ascii-wrap');
+const statusEl = document.getElementById('status');
+const captionEl = document.getElementById('caption');
+const togglePlay = document.getElementById('togglePlay');
+const speedWrap = document.getElementById('speedWrap');
+const speedInput = document.getElementById('speed');
+const copyBtn = document.getElementById('copyBtn');
+const resetCam = document.getElementById('resetCam');
+
+const META = {
+  1: { status: 'V1 · 静态小猫与小狗', caption: 'V1：纯 ASCII 静态四足小橘猫与小柴犬。', anim: false, isThree: false },
+  2: { status: 'V2 · 静态旋转木马场景', caption: 'V2：把四足小猫和小狗搬到游乐园旋转木马的彩棚和立柱下。', anim: false, isThree: false },
+  3: { status: 'V3 · 3D 旋转（单色字符）', caption: 'V3：实时 Z-Buffer 深度遮挡 + 正弦上下起伏，小猫小狗绕柱旋转。', anim: true, isThree: false },
+  4: { status: 'V4 · 3D 彩色霓虹字符', caption: 'V4：叠加彩色顶棚条纹、彩灯串、橘猫柴犬与四色木马。', anim: true, isThree: false },
+  5: { status: 'V5 · Three.js 真实 3D 旋转木马', caption: 'V5：Three.js 实时 3D 渲染——红白金边圆顶彩棚、24 颗闪烁彩灯、四匹小马，以及真正的四足小橘猫、粉白猫、柴犬和金毛小狗（非人形）。', anim: true, isThree: true }
+};
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', Number(b.dataset.mode) === m));
+  statusEl.textContent = META[m].status;
+  captionEl.textContent = META[m].caption;
+  togglePlay.style.display = META[m].anim ? 'inline-block' : 'none';
+  speedWrap.style.display = META[m].anim ? 'flex' : 'none';
+  copyBtn.style.display = META[m].isThree ? 'none' : 'inline-block';
+  resetCam.style.display = META[m].isThree ? 'inline-block' : 'none';
+
+  asciiWrap.style.display = META[m].isThree ? 'none' : 'flex';
+  threeWrap.style.display = META[m].isThree ? 'block' : 'none';
+
+  if (m === 1) { screen.textContent = V1_ART; lastPlainText = V1_ART; }
+  else if (m === 2) { screen.textContent = V2_ART; lastPlainText = V2_ART; }
+  else if (m === 5) {
+    initThree();
+    const w = threeWrap.clientWidth, h = threeWrap.clientHeight;
+    if (w > 0 && h > 0) {
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+  }
+}
+
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setMode(Number(b.dataset.mode))));
+togglePlay.addEventListener('click', () => {
+  playing = !playing;
+  togglePlay.textContent = playing ? '暂停' : '继续';
+});
+speedInput.addEventListener('input', () => speed = parseFloat(speedInput.value));
+resetCam.addEventListener('click', () => {
+  if (!threeInitialized) return;
+  camera.position.set(0, 6.2, 16.5);
+  controls.target.set(0, 2.7, 0);
+  controls.update();
+});
+copyBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(mode <= 2 ? lastPlainText : screen.innerText);
+    const old = copyBtn.textContent;
+    copyBtn.textContent = '已复制';
+    setTimeout(() => copyBtn.textContent = old, 1200);
+  } catch (e) {
+    copyBtn.textContent = '复制失败';
+    setTimeout(() => copyBtn.textContent = '复制当前帧', 1200);
+  }
+});
+
+let lastTime = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (playing) angle += dt * 0.9 * speed;
+
+  if (mode === 3) {
+    const txt = renderCarousel(angle, false);
+    screen.textContent = txt;
+    lastPlainText = txt;
+  } else if (mode === 4) {
+    screen.innerHTML = renderCarousel(angle, true);
+  } else if (mode === 5 && threeInitialized) {
+    carouselGroup.rotation.y = angle * 0.65;
+    for (const p of polePivots) {
+      p.pivot.position.y = 2.35 + Math.sin(angle * 2.8 + p.phase) * 0.55;
+    }
+    const t = now * 0.004;
+    for (const b of bulbMats) {
+      b.mat.emissiveIntensity = 1.1 + 0.9 * Math.sin(t + b.phase);
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(tick);
+}
+
+setMode(5);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
