@@ -38,5 +38,6 @@ python3 -m http.server 8000
 
 ## 作者标注
 
-- **AI Model**：Gemini Helium (Medium / 中等思考强度)
+- **主版本（Gemini）**：Gemini Helium (Medium / 中等思考强度) — [在线预览](https://lilyco-42.github.io/ascii-3d-carousel/)
+- **对比版本（OpenCode）**：DeepSeek V4.1 Flash 1214 via OpenCode — [在线预览](https://lilyco-42.github.io/ascii-3d-carousel/opencode-deepseek/)
 - **Repository**：`lilyco-42/ascii-3d-carousel`

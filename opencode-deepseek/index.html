@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cat &amp; Dog Carousel — 5 Interactive Versions</title>
+<style>
+  :root {
+    --bg: #0e0f14;
+    --panel: #161821;
+    --panel-2: #1d202c;
+    --border: #2e3346;
+    --ink: #e9eaf2;
+    --muted: #9aa1ba;
+    --accent: #ffc66d;
+    --accent-2: #7cd6ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    padding: 22px 26px 14px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #171a25, #0e0f14);
+  }
+  h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .02em; }
+  h1 span { color: var(--accent); }
+  header p { margin: 0; color: var(--muted); }
+  nav {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    padding: 12px 26px; border-bottom: 1px solid var(--border);
+    background: #12141c; position: sticky; top: 0; z-index: 20;
+  }
+  nav button {
+    border: 1px solid var(--border); background: var(--panel);
+    color: var(--muted); padding: 7px 13px; border-radius: 8px;
+    cursor: pointer; font: inherit; font-weight: 600; transition: .15s;
+  }
+  nav button:hover { color: var(--ink); border-color: #4a5170; }
+  nav button.active { background: var(--accent); color: #17130c; border-color: var(--accent); }
+  main { padding: 0 26px 60px; }
+  .version { display: none; }
+  .version.active { display: block; }
+  .card {
+    margin-top: 20px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel-2);
+  }
+  .card-head h2 { margin: 0; font-size: 15px; }
+  .card-head .tag {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--accent-2); border: 1px solid #31516b; border-radius: 99px; padding: 2px 9px;
+  }
+  .card-head .desc { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 16px; border-bottom: 1px solid var(--border); background: #131620;
+  }
+  .controls label { color: var(--muted); display: inline-flex; align-items: center; gap: 7px; font-size: 12px; }
+  .controls input[type=range] { width: 150px; accent-color: var(--accent); }
+  .controls button {
+    border: 1px solid var(--border); background: #232739; color: var(--ink);
+    padding: 5px 11px; border-radius: 7px; cursor: pointer; font: inherit; font-size: 12px;
+  }
+  .controls button:hover { border-color: var(--accent); }
+  .stage {
+    background: #0a0b10; min-height: 460px; display: flex; align-items: center;
+    justify-content: center; overflow: hidden; position: relative;
+  }
+  .ascii {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 11px; line-height: 1.08; letter-spacing: 0; white-space: pre;
+    margin: 0; padding: 14px; user-select: none;
+    text-rendering: optimizeSpeed;
+  }
+  .ascii.mono { color: #e6e8f0; }
+  #v3 .ascii { font-size: 9px; line-height: 1.0; }
+  #v4 .ascii { font-size: 9px; line-height: 1.0; }
+  .badge {
+    position: absolute; right: 12px; bottom: 10px; font-size: 11px;
+    color: var(--muted); background: rgba(10,11,16,.75); padding: 3px 8px; border-radius: 6px;
+    pointer-events: none;
+  }
+  #v5 .stage { height: 620px; min-height: 620px; display: block; }
+  #v5 canvas { display: block; width: 100%; height: 100%; }
+  #v5 .v5hint {
+    position: absolute; left: 14px; bottom: 12px; color: var(--muted);
+    font-size: 12px; background: rgba(10,11,16,.75); padding: 5px 10px; border-radius: 6px;
+  }
+  #v5 .v5err {
+    display: none; padding: 24px; color: #ffb4b4; font-family: monospace; white-space: pre-wrap;
+  }
+  footer { color: var(--muted); font-size: 12px; padding: 0 26px 30px; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<header>
+  <h1><span>Cat &amp; Dog</span> Carousel — 5 Interactive Versions</h1>
+  <p>From hand-drawn ASCII quadrupeds to a full 3D Three.js carousel ride. Pick a version below.</p>
+</header>
+
+<nav id="nav">
+  <button data-target="v1" class="active">V1 · Static ASCII Pets</button>
+  <button data-target="v2">V2 · Static ASCII Carousel</button>
+  <button data-target="v3">V3 · 3D ASCII (Z-Buffer)</button>
+  <button data-target="v4">V4 · Colored 3D ASCII</button>
+  <button data-target="v5">V5 · Three.js 3D Scene</button>
+</nav>
+
+<main>
+
+<!-- ============================ V1 ============================ -->
+<section id="v1" class="version active">
+  <div class="card">
+    <div class="card-head">
+      <h2>V1 — Static ASCII Quadruped Cat &amp; Dog</h2>
+      <span class="tag">Pure ASCII</span>
+      <span class="desc">Hand-authored, side-view four-legged silhouettes. Hover or tap a pet to make it purr / bark.</span>
+    </div>
+    <div class="controls">
+      <button id="v1-pet-cat">Pet the cat</button>
+      <button id="v1-pet-dog">Pet the dog</button>
+      <span id="v1-msg" style="color:var(--accent);font-size:12px"></span>
+    </div>
+    <div class="stage">
+      <pre id="v1-out" class="ascii mono"></pre>
+      <div class="badge">static · 2 pets · 4 legs each</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ V2 ============================ -->
+<section id="v2" class="version">
+  <div class="card">
+    <div class="card-head">
+      <h2>V2 — Static ASCII Carousel with Cat &amp; Dog</h2>
+      <span class="tag">ASCII Composition</span>
+      <span class="desc">Tent canopy, brass poles, platform and two riders. Toggle the canopy or the string lights.</span>
+    </div>
+    <div class="controls">
+      <button id="v2-canopy">Toggle canopy</button>
+      <button id="v2-lights">Toggle lights</button>
+      <label><input type="checkbox" id="v2-bob" checked> Gentle ASCII twinkle</label>
+    </div>
+    <div class="stage">
+      <pre id="v2-out" class="ascii mono"></pre>
+      <div class="badge">static layout · animated sparkle</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ V3 ============================ -->
+<section id="v3" class="version">
+  <div class="card">
+    <div class="card-head">
+      <h2>V3 — Monochrome 3D Rotating ASCII Carousel</h2>
+      <span class="tag">Software 3D + Z-Buffer</span>
+      <span class="desc">Real 3D projection of a carousel, cats &amp; dogs included, rasterized to ASCII with per-cell depth testing.</span>
+    </div>
+    <div class="controls">
+      <label>Spin <input type="range" id="v3-speed" min="0" max="100" value="35"></label>
+      <label>Zoom <input type="range" id="v3-zoom" min="60" max="180" value="110"></label>
+      <button id="v3-toggle">Pause</button>
+      <button id="v3-zbuf">Show Z-buffer</button>
+      <label><input type="checkbox" id="v3-shade" checked> Lighting ramp</label>
+    </div>
+    <div class="stage">
+      <pre id="v3-out" class="ascii mono"></pre>
+      <div class="badge" id="v3-badge">ASCII raster · depth tested</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ V4 ============================ -->
+<section id="v4" class="version">
+  <div class="card">
+    <div class="card-head">
+      <h2>V4 — Colored 3D Rotating ASCII Carousel</h2>
+      <span class="tag">Software 3D + Color + Z-Buffer</span>
+      <span class="desc">Same depth-tested ASCII engine, now with material colors, warm bulbs and night-sky backdrop.</span>
+    </div>
+    <div class="controls">
+      <label>Spin <input type="range" id="v4-speed" min="0" max="100" value="40"></label>
+      <label>Zoom <input type="range" id="v4-zoom" min="60" max="180" value="110"></label>
+      <button id="v4-toggle">Pause</button>
+      <label>Theme
+        <select id="v4-theme" style="background:#232739;color:#e9eaf2;border:1px solid #2e3346;border-radius:6px;padding:4px 8px">
+          <option value="night">Night Fair</option>
+          <option value="sunset">Sunset</option>
+          <option value="pastel">Pastel</option>
+        </select>
+      </label>
+    </div>
+    <div class="stage" id="v4-stage">
+      <pre id="v4-out" class="ascii"></pre>
+      <div class="badge">colored glyphs · per-cell z-buffer</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ V5 ============================ -->
+<section id="v5" class="version">
+  <div class="card">
+    <div class="card-head">
+      <h2>V5 — True 3D Three.js Carousel Scene</h2>
+      <span class="tag">Three.js 0.160.0</span>
+      <span class="desc">Non-humanoid quadruped cats &amp; dogs riding horses, with brass poles in FRONT of riders, firmly attached hooves and natural horse necks.</span>
+    </div>
+    <div class="controls">
+      <label>Spin <input type="range" id="v5-speed" min="0" max="100" value="40"></label>
+      <button id="v5-toggle">Pause carousel</button>
+      <button id="v5-reset">Reset camera</button>
+      <label><input type="checkbox" id="v5-orbit" checked> Auto-orbit camera</label>
+    </div>
+    <div class="stage">
+      <div id="v5-mount" style="width:100%;height:100%"></div>
+      <div class="v5hint">Drag to orbit · scroll to zoom · right-drag to pan</div>
+      <div id="v5-err" class="v5err"></div>
+    </div>
+  </div>
+</section>
+
+<footer>Built by DeepSeek V4.1 Flash 1214 via OpenCode · single self-contained HTML file</footer>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------------- Navigation ---------------- */
+  const sections = Array.from(document.querySelectorAll('.version'));
+  const navButtons = Array.from(document.querySelectorAll('#nav button'));
+  let activeVersion = 'v1';
+  navButtons.forEach(btn => btn.addEventListener('click', () => {
+    activeVersion = btn.dataset.target;
+    navButtons.forEach(b => b.classList.toggle('active', b === btn));
+    sections.forEach(s => s.classList.toggle('active', s.id === activeVersion));
+    if (activeVersion === 'v5') startV5();
+  }));
+
+  function padLines(lines, width, ch) {
+    return lines.map(l => l + ch.repeat(Math.max(0, width - l.length)));
+  }
+  function centerBlock(lines, width) {
+    const w = Math.max(width, ...lines.map(l => l.length));
+    const out = padLines(lines, w, ' ');
+    return out.map(l => ' '.repeat(Math.floor((width - w) / 2)) + l);
+  }
+  function mergeSideBySide(a, b, gap) {
+    const h = Math.max(a.length, b.length);
+    const wa = Math.max(...a.map(l => l.length));
+    const out = [];
+    for (let y = 0; y < h; y++) {
+      const la = (a[y] || '').padEnd(wa, ' ');
+      out.push(la + ' '.repeat(gap) + (b[y] || ''));
+    }
+    return out;
+  }
+
+  /* =========================================================
+     V1 — Static ASCII quadruped cat & dog
+     ========================================================= */
+  const CAT = [
+    "    /\\_/\\          ",
+    "   ( o.o )    ~~~~~",
+    "    > ^ <     /\\   ",
+    "   /|   |\\   /  \\  ",
+    "  / |   | \\ /    \\ ",
+    " (  |___|  )  ~~   ",
+    "  \\_|___|_/        ",
+    "    |   |          ",
+    "    |   |          ",
+    "   (o) (o)         ",
+    "  _/\\_ _/\\_        ",
+    " /____\\/____\\      ",
+    "                   ",
+    "   ~ purr ~        "
+  ];
+  const DOG = [
+    "      __          ",
+    "  ___/  \\_        ",
+    " /  o  o  \\   ~~~ ",
+    "|    ^     \\ /  \\ ",
+    " \\  \\___/   |    \\",
+    "  \\____|____|   | ",
+    "   /|  |    \\  /  ",
+    "  / |  |     \\/   ",
+    " (  |__|           ",
+    "  \\_|__|_/         ",
+    "    |  |           ",
+    "    |  |           ",
+    "   (o)(o)          ",
+    "  /____\\/____\\     "
+  ];
+  const v1Cat = centerBlock(CAT, 26);
+  const v1Dog = centerBlock(DOG, 26);
+  let v1Heart = '';
+  function renderV1(extra = '') {
+    const head = [
+      "  =======================================================  ",
+      "      C A T   &   D O G   C A R O U S E L   ·   V 1        ",
+      "  =======================================================  ",
+      "", ""
+    ];
+    const body = mergeSideBySide(v1Cat, v1Dog, 8).map(l => '  ' + l);
+    const foot = ["", "", "   Four paws on the ground for both friends. " + extra];
+    $('v1-out').textContent = head.concat(body, foot).join('\n');
+  }
+  renderV1();
+  $('v1-pet-cat').addEventListener('click', () => {
+    v1Heart = '♥ ♥ purr... purr... ♥ ♥';
+    renderV1(v1Heart);
+    $('v1-msg').textContent = 'The cat is purring!';
+  });
+  $('v1-pet-dog').addEventListener('click', () => {
+    v1Heart = '* WOOF! * tail wag! *';
+    renderV1(v1Heart);
+    $('v1-msg').textContent = 'The dog says woof!';
+  });
+
+  /* =========================================================
+     V2 — Static ASCII carousel with cat & dog
+     ========================================================= */
+  let v2Canopy = true, v2Lights = true, v2Twinkle = true, v2Tick = 0;
+  function renderV2() {
+    const canopy = v2Canopy ? [
+      "                          /\\                          ",
+      "                         /  \\                         ",
+      "               _________/____\\_________               ",
+      "              /  /\\  /\\  /\\  /\\  /\\  /  \\              ",
+      "             /__/  \\/  \\/  \\/  \\/  \\/  \\__\\             ",
+      "            /\\/\\/\\/\\/\\/\\/\\/\\/\\/\\/\\/\\/\\/\\/\\/\\            ",
+      "           /  |   |   |   |   |   |   |   |  \\           ",
+      "          /___|___|___|___|___|___|___|___|___\\          "
+    ] : [
+      "                . . . . . . . . . . . .              ",
+      "           ____ |   |   |   |   |   |   | ____       ",
+      "          /    \\|   |   |   |   |   |   |/    \\      "
+    ];
+    let bulbs = v2Lights
+      ? "         " + Array.from({length: 11}, (_, i) =>
+          (v2Twinkle && ((i + v2Tick) % 4 === 0)) ? '*' : 'o').join('   ') + "         "
+      : "         " + '.   '.repeat(11) + "         ";
+
+    const cat = [
+      "      /\\_/\\      ",
+      "     ( o.o )     ",
+      "      > ^ <      ",
+      "     /|   |\\     ",
+      "    ( |___| )    ",
+      "     \\_|___|_/   ",
+      "       |   |     ",
+      "      (o) (o)    ",
+      "     /___\\ /___\\ "
+    ];
+    const dog = [
+      "       __        ",
+      "   ___/  \\_      ",
+      "  /  o  o  \\     ",
+      " |    ^     \\    ",
+      "  \\  \\___/  |    ",
+      "   \\____|___|    ",
+      "    /|  |   \\    ",
+      "   (o) (o)       ",
+      "  /___\\ /___\\    "
+    ];
+    const riders = mergeSideBySide(cat, dog, 12).map(l => '    ' + l);
+    const middle = [
+      bulbs,
+      "         |   |               |   |               |   |         ",
+      "         |   |               |   |               |   |         ",
+      ...riders.map((l, i) => "         |   |" + l.slice(13) + "|   |"),
+      "         |   |               |   |               |   |         ",
+      "         |   |               |   |               |   |         "
+    ];
+    // Rebuild middle cleanly with explicit poles so alignment is exact
+    const inner = mergeSideBySide(cat, dog, 12);
+    const W = 57;
+    const rows = [];
+    rows.push(centerStr(bulbs, W)[0]);
+    const poleAt = [9, 27, 45];
+    for (let y = 0; y < 12; y++) {
+      const line = Array(W).fill(' ');
+      poleAt.forEach(x => { line[x] = '|'; line[x + 2] = '|'; });
+      if (y < 2 || y >= 11) {
+        // plain pole segment
+      } else {
+        const insertY = y - 2;
+        if (insertY < inner.length) {
+          const s = '   ' + inner[insertY] + '   ';
+          for (let x = 0; x < Math.min(s.length, W); x++)
+            if (s[x] !== ' ') line[x] = s[x];
+        }
+      }
+      rows.push(line.join(''));
+    }
+    const platform = [
+      "    _________________________________________________________    ",
+      "   /_________________________________________________________\\   ",
+      "   |  o  o  o  o  o  o  o  o  o  o  o  o  o  o  o  o  o  o  |   ",
+      "   \\_________________________________________________________/   ",
+      "                     |             |             |              ",
+      "                    _|_____________|_____________|_             ",
+      "                   /_______________________________\\            ",
+      "                        CAT  &  DOG  CAROUSEL                  "
+    ];
+    $('v2-out').textContent = canopy.concat(rows, platform).join('\n');
+  }
+  function centerStr(s, w) {
+    return [' '.repeat(Math.max(0, Math.floor((w - s.length) / 2))) + s];
+  }
+  renderV2();
+  $('v2-canopy').addEventListener('click', () => { v2Canopy = !v2Canopy; renderV2(); });
+  $('v2-lights').addEventListener('click', () => { v2Lights = !v2Lights; renderV2(); });
+  $('v2-bob').addEventListener('change', e => {
+    v2Twinkle = e.target.checked;
+    if (!v2Twinkle) renderV2();
+  });
+  setInterval(() => {
+    if (activeVersion === 'v2' && v2Twinkle) { v2Tick++; renderV2(); }
+  }, 420);
+
+  /* =========================================================
+     V3 & V4 — Shared software 3D ASCII rasterizer + Z-buffer
+     ========================================================= */
+  const COLS = 108;
+  const ROWS = 46;
+
+  function makeRasterizer(cols, rows) {
+    return {
+      cols, rows,
+      zbuf: new Float32Array(cols * rows),
+      chars: new Array(cols * rows),
+      colors: new Array(cols * rows),
+      clear() {
+        this.zbuf.fill(-1e9);
+        this.chars.fill(' ');
+        this.colors.fill(null);
+      },
+      plot(sx, sy, depth, ch, color, shade) {
+        const x = Math.round(sx), y = Math.round(sy);
+        if (x < 0 || x >= cols || y < 0 || y >= rows) return;
+        const idx = y * cols + x;
+        if (depth > this.zbuf[idx]) {
+          this.zbuf[idx] = depth;
+          this.chars[idx] = ch;
+          this.colors[idx] = color ? shadeColor(color, shade) : null;
+        }
+      },
+      line(p0, p1, ch, color, shade = 1) {
+        const dx = p1.x - p0.x, dy = p1.y - p0.y;
+        const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 1.5));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          this.plot(p0.x + dx * t, p0.y + dy * t, p0.z + (p1.z - p0.z) * t, ch, color, shade);
+        }
+      },
+      triangle(p0, p1, p2, ch, color, shade = 1) {
+        const minX = Math.max(0, Math.floor(Math.min(p0.x, p1.x, p2.x)));
+        const maxX = Math.min(cols - 1, Math.ceil(Math.max(p0.x, p1.x, p2.x)));
+        const minY = Math.max(0, Math.floor(Math.min(p0.y, p1.y, p2.y)));
+        const maxY = Math.min(rows - 1, Math.ceil(Math.max(p0.y, p1.y, p2.y)));
+        const denom = (p1.y - p2.y) * (p0.x - p2.x) + (p2.x - p1.x) * (p0.y - p2.y);
+        if (Math.abs(denom) < 1e-6) return;
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            const px = x + .5, py = y + .5;
+            const w0 = ((p1.y - p2.y) * (px - p2.x) + (p2.x - p1.x) * (py - p2.y)) / denom;
+            const w1 = ((p2.y - p0.y) * (px - p2.x) + (p0.x - p2.x) * (py - p2.y)) / denom;
+            const w2 = 1 - w0 - w1;
+            if (w0 >= 0 && w1 >= 0 && w2 >= 0) {
+              const z = w0 * p0.z + w1 * p1.z + w2 * p2.z;
+              this.plot(x, y, z, ch, color, shade);
+            }
+          }
+        }
+      },
+      quad(a, b, c, d, ch, color, shade = 1) {
+        this.triangle(a, b, c, ch, color, shade);
+        this.triangle(a, c, d, ch, color, shade);
+      },
+      toLines(showZ, shadeMode) {
+        const out = [];
+        for (let y = 0; y < rows; y++) {
+          let s = '';
+          for (let x = 0; x < cols; x++) {
+            const i = y * cols + x;
+            if (showZ) {
+              const z = this.zbuf[i];
+              const t = Math.max(0, Math.min(1, (z + 7) / 14));
+              s += z <= -1e8 ? ' ' : ' .:-=+*#%@'[Math.floor(t * 9)];
+            } else {
+              s += this.chars[i];
+            }
+          }
+          out.push(s);
+        }
+        return out;
+      },
+      toColoredHTML() {
+        let html = '';
+        let cur = null;
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const i = y * cols + x;
+            const c = this.colors[i];
+            if (c !== cur) {
+              if (cur !== null) html += '</span>';
+              if (c !== null) html += '<span style="color:' + c + '">';
+              cur = c;
+            }
+            const ch = this.chars[i];
+            html += ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch;
+          }
+          html += '\n';
+        }
+        if (cur !== null) html += '</span>';
+        return html;
+      }
+    };
+  }
+
+  function shadeColor(hex, k) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * k)));
+    const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * k)));
+    const b = Math.min(255, Math.max(0, Math.round((n & 255) * k)));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  // Rotation matrix around Y
+  function rotY(p, a) {
+    const c = Math.cos(a), s = Math.sin(a);
+    return { x: p.x * c + p.z * s, y: p.y, z: -p.x * s + p.z * c };
+  }
+  // Camera: positioned at (0, camY, camZ) looking at (0, targetY, 0)
+  function project(p, cam, zoom) {
+    // world tilt: move camera down a bit => rotate world around X
+    const cy = Math.cos(cam.pitch), sy = Math.sin(cam.pitch);
+    const y1 = p.y * cy - p.z * sy;
+    const z1 = p.y * sy + p.z * cy;
+    const dz = cam.dist - z1;
+    if (dz < 0.4) return null;
+    const scale = zoom * 0.48 / dz;
+    return {
+      x: 54 + p.x * scale * 2.05,
+      y: 24 - (y1 - cam.targetY) * scale * 1.22,
+      z: z1
+    };
+  }
+  function px(x, y, z) { return {x, y, z}; }
+
+  // Build the 3D carousel geometry once: list of primitives with local coordinates
+  // (carousel rotates around Y by angle `a`, so transform each point by rotY)
+  function buildScene3D() {
+    const parts = [];
+    const addLine = (a, b, ch, color, shade = 1) => parts.push({t:'line', a, b, ch, color, shade});
+    const addQuad = (a, b, c, d, ch, color, shade = 1) => parts.push({t:'quad', a, b, c, d, ch, color, shade});
+    const cyl = (cx, cz, y0, y1, r, sides, ch, color, shade = 1) => {
+      for (let i = 0; i < sides; i++) {
+        const a0 = i / sides * Math.PI * 2, a1 = (i+1) / sides * Math.PI * 2;
+        const p0 = px(cx + Math.cos(a0)*r, y0, cz + Math.sin(a0)*r);
+        const p1 = px(cx + Math.cos(a1)*r, y0, cz + Math.sin(a1)*r);
+        const p2 = px(cx + Math.cos(a1)*r, y1, cz + Math.sin(a1)*r);
+        const p3 = px(cx + Math.cos(a0)*r, y1, cz + Math.sin(a0)*r);
+        addQuad(p0,p1,p2,p3,ch,color,shade * (0.85 + 0.25 * Math.cos(a0)));
+        // end caps as triangles toward center
+        addLine(p0, p3, ch, color, shade);
+      }
+    };
+    const cone = (cx, cz, y0, y1, r0, r1, sides, ch, color, shade = 1) => {
+      for (let i = 0; i < sides; i++) {
+        const a0 = i / sides * Math.PI * 2, a1 = (i+1) / sides * Math.PI * 2;
+        const p0 = px(cx + Math.cos(a0)*r0, y0, cz + Math.sin(a0)*r0);
+        const p1 = px(cx + Math.cos(a1)*r0, y0, cz + Math.sin(a1)*r0);
+        const p2 = px(cx + Math.cos(a1)*r1, y1, cz + Math.sin(a1)*r1);
+        const p3 = px(cx + Math.cos(a0)*r1, y1, cz + Math.sin(a0)*r1);
+        addQuad(p0,p1,p2,p3,ch,color,shade * (0.85 + 0.25 * Math.cos(a0)));
+      }
+    };
+
+    const C = {
+      brass: '#e6b85c', gold: '#ffd480', red: '#e05763', teal: '#59c7c0',
+      cream: '#f4e6c9', wood: '#b0784c', dark: '#3b3450', cat: '#f6b86b',
+      catDark: '#d98b3c', dog: '#d8b48a', dogDark: '#a87b51', white: '#f6f4ef',
+      pink: '#ff9db0'
+    };
+
+    // Base platform (cylinder + rim)
+    cyl(0, 0, -2.0, -1.45, 5.1, 20, '#', C.wood, 1);
+    cyl(0, 0, -1.45, -1.1, 5.35, 20, '=', C.brass, 1.05);
+    // Center column
+    cyl(0, 0, -1.1, 4.1, 0.72, 10, '#', C.brass, 1.05);
+    // Canopy: striped cone + scalloped rim + finial
+    for (let i = 0; i < 20; i++) {
+      const a0 = i/20 * Math.PI*2, a1 = (i+1)/20 * Math.PI*2;
+      const col = (i % 2 === 0) ? C.red : C.cream;
+      const p0 = px(Math.cos(a0)*5.45, 3.85, Math.sin(a0)*5.45);
+      const p1 = px(Math.cos(a1)*5.45, 3.85, Math.sin(a1)*5.45);
+      const p2 = px(Math.cos(a1)*0.18, 5.5, Math.sin(a1)*0.18);
+      const p3 = px(Math.cos(a0)*0.18, 5.5, Math.sin(a0)*0.18);
+      addQuad(p0,p1,p2,p3,'%',col, 0.9 + .2*Math.cos(a0));
+    }
+    cyl(0, 0, 3.65, 3.9, 5.5, 20, '*', C.gold, 1.1); // bulb rim
+    for (let i = 0; i < 20; i += 2) {
+      const a = i/20 * Math.PI*2;
+      const p = px(Math.cos(a)*5.55, 3.62, Math.sin(a)*5.55);
+      parts.push({t:'dot', p, ch:'o', color:C.gold, shade:1.2});
+    }
+    cyl(0, 0, 5.45, 5.95, 0.12, 6, '^', C.gold, 1.2); // finial
+
+    // Six horses around the ring, each with a pole IN FRONT (radially outward)
+    const R = 3.35;
+    for (let k = 0; k < 6; k++) {
+      const ang = k / 6 * Math.PI * 2;
+      const rad = (r, y, t) => px(Math.cos(ang)*r + Math.cos(ang + Math.PI/2)*t,
+                                 y,
+                                 Math.sin(ang)*r + Math.sin(ang + Math.PI/2)*t);
+      const local = (r, y, t) => rad(R + r, y, t); // r = outward offset, t = tangential
+      const horseCol = (k % 2 === 0) ? C.white : C.cream;
+      const isCat = (k % 2 === 0);
+      const petCol = isCat ? C.cat : C.dog;
+      const petDark = isCat ? C.catDark : C.dogDark;
+      const saddleCol = (k % 3 === 0) ? C.red : (k % 3 === 1 ? C.teal : C.brass);
+
+      // Brass pole: radially OUTWARD of the horse (r = +0.95) => in FRONT of rider
+      // It spans from platform to canopy, and Z-buffer keeps it visible in front.
+      cyl(Math.cos(ang)*(R+0.95), Math.sin(ang)*(R+0.95), -1.1, 3.75, 0.10, 6, '|', C.brass, 1.15);
+
+      // Horse body (facing tangential direction +t)
+      const bPoints = [
+        local(-0.52, -0.05, -0.62), local(0.34, -0.05, -0.62),
+        local(0.34, 0.38, -0.62), local(-0.52, 0.38, -0.62),
+        local(-0.52, -0.05, 0.62), local(0.34, -0.05, 0.62),
+        local(0.34, 0.38, 0.62), local(-0.52, 0.38, 0.62)
+      ];
+      addQuad(bPoints[0],bPoints[1],bPoints[2],bPoints[3],'#',horseCol,1);
+      addQuad(bPoints[1],bPoints[5],bPoints[6],bPoints[2],'#',horseCol,1);
+      addQuad(bPoints[5],bPoints[4],bPoints[7],bPoints[6],'#',horseCol,.9);
+      addQuad(bPoints[4],bPoints[0],bPoints[3],bPoints[7],'#',horseCol,.9);
+      addQuad(bPoints[3],bPoints[2],bPoints[6],bPoints[7],'@',horseCol,1.1);
+      // Horse legs (4) with hooves attached at the bottom of each leg
+      for (const rr of [-0.34, 0.20]) {
+        for (const tt of [-0.46, 0.46]) {
+          addLine(local(rr, -0.05, tt), local(rr, -0.82, tt), '|', horseCol, 1);
+          // hoof: short thick segment at leg end, definitely touching
+          addLine(local(rr, -0.82, tt), local(rr, -0.96, tt), 'H', C.dark, 1);
+        }
+      }
+      // Natural untwisted horse neck: rises diagonally forward (+t), head continues forward
+      addLine(local(0.02, 0.30, 0.52), local(0.02, 0.92, 0.92), '/', horseCol, 1.1);
+      addLine(local(-0.14, 0.30, 0.52), local(-0.14, 0.92, 0.92), '/', horseCol, 1);
+      addLine(local(0.02, 0.92, 0.92), local(0.02, 0.76, 1.30), '=', horseCol, 1.1); // muzzle
+      addLine(local(-0.14, 0.92, 0.92), local(-0.14, 0.76, 1.30), '=', horseCol, 1);
+      addLine(local(-0.12, 0.98, 0.88), local(-0.12, 1.15, 0.78), '^', horseCol, 1); // ear
+      // Tail behind (-t)
+      addLine(local(0.0, 0.30, -0.62), local(0.0, -0.28, -0.95), '~', C.dark, 1);
+      // Saddle on horse back
+      const sPts = [
+        local(-0.46, 0.38, -0.32), local(0.28, 0.38, -0.32),
+        local(0.28, 0.50, -0.32), local(-0.46, 0.50, -0.32),
+        local(-0.46, 0.38, 0.32), local(0.28, 0.38, 0.32),
+        local(0.28, 0.50, 0.32), local(-0.46, 0.50, 0.32)
+      ];
+      addQuad(sPts[3],sPts[2],sPts[6],sPts[7],'@',saddleCol,1.1);
+
+      // Quadruped pet sitting/standing on the saddle: body horizontal along t
+      const y0 = 0.50;
+      const pPts = [
+        local(-0.34, y0, -0.34), local(0.18, y0, -0.34),
+        local(0.18, y0+0.32, -0.34), local(-0.34, y0+0.32, -0.34),
+        local(-0.34, y0, 0.34), local(0.18, y0, 0.34),
+        local(0.18, y0+0.32, 0.34), local(-0.34, y0+0.32, 0.34)
+      ];
+      addQuad(pPts[0],pPts[1],pPts[2],pPts[3],'#',petCol,1);
+      addQuad(pPts[1],pPts[5],pPts[6],pPts[2],'#',petCol,1);
+      addQuad(pPts[3],pPts[2],pPts[6],pPts[7],'@',petCol,1.1);
+      // 4 pet legs resting on saddle
+      for (const rr of [-0.22, 0.08]) for (const tt of [-0.24, 0.24])
+        addLine(local(rr, y0, tt), local(rr, y0-0.14, tt), '|', petDark, 1);
+      // Pet head at +t front, with ears
+      const headT = 0.48;
+      const hPts = [
+        local(-0.30, y0+0.18, headT-0.16), local(0.16, y0+0.18, headT-0.16),
+        local(0.16, y0+0.62, headT-0.16), local(-0.30, y0+0.62, headT-0.16),
+        local(-0.30, y0+0.18, headT+0.16), local(0.16, y0+0.18, headT+0.16),
+        local(0.16, y0+0.62, headT+0.16), local(-0.30, y0+0.62, headT+0.16)
+      ];
+      addQuad(hPts[1],hPts[5],hPts[6],hPts[2],'@',petCol,1.1);
+      addQuad(hPts[3],hPts[2],hPts[6],hPts[7],'O',petCol,1.15);
+      addLine(local(-0.24, y0+0.62, headT), local(-0.24, y0+0.82, headT), '^', petDark, 1); // ear
+      addLine(local(0.10, y0+0.62, headT), local(0.10, y0+0.82, headT), '^', petDark, 1);  // ear
+      // Tail
+      addLine(local(-0.08, y0+0.28, -0.34), local(-0.08, y0+0.56, -0.62), isCat ? '~' : '*', petDark, 1);
+    }
+    return parts;
+  }
+
+  const SCENE = buildScene3D();
+  const CAM = { dist: 14.5, pitch: 0.20, targetY: 0.9 };
+
+  function renderSoftware(r, angle, zoom, showZ, shadeMode, colored) {
+    r.clear();
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    const tf = p => {
+      const rp = { x: p.x*ca + p.z*sa, y: p.y, z: -p.x*sa + p.z*ca };
+      return project(rp, CAM, zoom);
+    };
+    for (const pr of SCENE) {
+      if (pr.t === 'line') {
+        const a = tf(pr.a), b = tf(pr.b);
+        if (a && b) r.line(a, b, pr.ch, colored ? pr.color : null, shadeMode ? pr.shade : 1);
+      } else if (pr.t === 'quad') {
+        const a = tf(pr.a), b = tf(pr.b), c = tf(pr.c), d = tf(pr.d);
+        if (a && b && c && d) r.quad(a, b, c, d, pr.ch, colored ? pr.color : null, shadeMode ? pr.shade : 1);
+      } else if (pr.t === 'dot') {
+        const p = tf(pr.p);
+        if (p) r.plot(p.x, p.y, p.z, pr.ch, colored ? pr.color : null, shadeMode ? pr.shade : 1);
+      }
+    }
+    if (colored) return r.toColoredHTML();
+    return r.toLines(showZ, shadeMode).join('\n');
+  }
+
+  /* ---------------- V3 ---------------- */
+  const r3 = makeRasterizer(108, 46);
+  let a3 = 0, speed3 = 0.35, zoom3 = 95, run3 = true, zshow3 = false, shade3 = true;
+  $('v3-speed').oninput = e => speed3 = +e.target.value / 100;
+  $('v3-zoom').oninput = e => zoom3 = +e.target.value;
+  $('v3-toggle').onclick = e => { run3 = !run3; e.target.textContent = run3 ? 'Pause' : 'Play'; };
+  $('v3-zbuf').onclick = e => { zshow3 = !zshow3; e.target.textContent = zshow3 ? 'Show ASCII' : 'Show Z-buffer'; };
+  $('v3-shade').onchange = e => shade3 = e.target.checked;
+
+  /* ---------------- V4 ---------------- */
+  const r4 = makeRasterizer(108, 46);
+  let a4 = 0, speed4 = 0.40, zoom4 = 95, run4 = true;
+  $('v4-speed').oninput = e => speed4 = +e.target.value / 100;
+  $('v4-zoom').oninput = e => zoom4 = +e.target.value;
+  $('v4-toggle').onclick = e => { run4 = !run4; e.target.textContent = run4 ? 'Pause' : 'Play'; };
+  $('v4-theme').onchange = e => {
+    const themes = {
+      night:  ['#0a0b10', 'radial-gradient(circle at 50% 30%, #1b233a 0%, #0a0b10 75%)'],
+      sunset: ['#1a0f18', 'radial-gradient(circle at 50% 40%, #4a2438 0%, #1a0f18 75%)'],
+      pastel: ['#e8e2ef', 'radial-gradient(circle at 50% 30%, #fff6e9 0%, #d9d3ea 80%)']
+    };
+    const [bg, img] = themes[e.target.value];
+    $('v4-stage').style.background = bg;
+    $('v4-stage').style.backgroundImage = img;
+  };
+
+  function softwareLoop() {
+    if (activeVersion === 'v3') {
+      if (run3) a3 += speed3 * 0.025;
+      $('v3-out').textContent = renderSoftware(r3, a3, zoom3, zshow3, shade3, false);
+      $('v3-badge').textContent = zshow3 ? 'Z-buffer depth map' : 'ASCII raster · depth tested';
+    } else if (activeVersion === 'v4') {
+      if (run4) a4 += speed4 * 0.025;
+      $('v4-out').innerHTML = renderSoftware(r4, a4, zoom4, false, true, true);
+    }
+    requestAnimationFrame(softwareLoop);
+  }
+  requestAnimationFrame(softwareLoop);
+
+  /* =========================================================
+     V5 — True 3D Three.js carousel (module loaded on demand)
+     ========================================================= */
+  let v5Started = false;
+  function startV5() {
+    if (v5Started) return;
+    v5Started = true;
+    initThree();
+  }
+  async function initThree() {
+    try {
+      const THREE = await import('three');
+      const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+      buildV5(THREE, OrbitControls);
+    } catch (err) {
+      const box = $('v5-err');
+      box.style.display = 'block';
+      box.textContent = 'Could not load Three.js from unpkg.com:\n' + err.message;
+    }
+  }
+
+  function buildV5(THREE, OrbitControls) {
+    const mount = $('v5-mount');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0f1b);
+    scene.fog = new THREE.FogExp2(0x0c0f1b, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(40, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 120);
+    const HOME = new THREE.Vector3(9.6, 3.5, 9.6);
+    camera.position.copy(HOME);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    mount.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 0.85, 0);
+    controls.minDistance = 6;
+    controls.maxDistance = 28;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    let autoOrbit = true;
+    $('v5-orbit').onchange = e => autoOrbit = e.target.checked;
+    $('v5-reset').onclick = () => { camera.position.copy(HOME); controls.target.set(0,0.85,0); controls.update(); };
+
+    // Lighting
+    scene.add(new THREE.AmbientLight(0x9fb4d8, 0.55));
+    const hemi = new THREE.HemisphereLight(0xffeed0, 0x2b2038, 0.65);
+    scene.add(hemi);
+    const key = new THREE.DirectionalLight(0xffe2b0, 1.65);
+    key.position.set(7, 13, 9);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 1; key.shadow.camera.far = 40;
+    key.shadow.camera.left = -10; key.shadow.camera.right = 10;
+    key.shadow.camera.top = 10; key.shadow.camera.bottom = -10;
+    scene.add(key);
+    const fill = new THREE.PointLight(0x7cc8ff, 0.7, 30);
+    fill.position.set(-8, 6, -6);
+    scene.add(fill);
+    const centerGlow = new THREE.PointLight(0xffc978, 1.5, 16);
+    centerGlow.position.set(0, 4.2, 0);
+    scene.add(centerGlow);
+
+    // Ground
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(30, 64),
+      new THREE.MeshStandardMaterial({ color: 0x151a2a, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -1.35;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Materials
+    const M = {
+      brass:  new THREE.MeshStandardMaterial({ color: 0xd9a94e, metalness: 0.82, roughness: 0.26 }),
+      gold:   new THREE.MeshStandardMaterial({ color: 0xffd988, metalness: 0.75, roughness: 0.22, emissive: 0x332008, emissiveIntensity: 0.4 }),
+      red:    new THREE.MeshStandardMaterial({ color: 0xd95662, roughness: 0.62 }),
+      cream:  new THREE.MeshStandardMaterial({ color: 0xf6e5c4, roughness: 0.7 }),
+      wood:   new THREE.MeshStandardMaterial({ color: 0x8e5b3a, roughness: 0.78 }),
+      dark:   new THREE.MeshStandardMaterial({ color: 0x3a3346, roughness: 0.6 }),
+      bulb:   new THREE.MeshStandardMaterial({ color: 0xfff1c0, emissive: 0xffc96b, emissiveIntensity: 1.6, roughness: 0.2 }),
+      horseWhite: new THREE.MeshStandardMaterial({ color: 0xf2ece1, roughness: 0.68 }),
+      horseBay:   new THREE.MeshStandardMaterial({ color: 0xa8704b, roughness: 0.68 }),
+      mane:   new THREE.MeshStandardMaterial({ color: 0x4a3542, roughness: 0.85 }),
+      hoof:   new THREE.MeshStandardMaterial({ color: 0x2b2630, roughness: 0.55 }),
+      catOrange: new THREE.MeshStandardMaterial({ color: 0xf4a659, roughness: 0.82 }),
+      catCream:  new THREE.MeshStandardMaterial({ color: 0xfbe0bd, roughness: 0.82 }),
+      dogTan:    new THREE.MeshStandardMaterial({ color: 0xc99767, roughness: 0.85 }),
+      dogCream:  new THREE.MeshStandardMaterial({ color: 0xf1dec2, roughness: 0.85 }),
+      eye:    new THREE.MeshStandardMaterial({ color: 0x1c1720, roughness: 0.2 }),
+      nose:   new THREE.MeshStandardMaterial({ color: 0xe88a9c, roughness: 0.5 }),
+      teal:   new THREE.MeshStandardMaterial({ color: 0x4bbdb4, roughness: 0.6 }),
+      purple: new THREE.MeshStandardMaterial({ color: 0x8f6cc9, roughness: 0.6 })
+    };
+
+    const add = (parent, geo, mat, x=0, y=0, z=0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = true; m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    };
+    const sphere = (parent, mat, r, x, y, z, sx=1, sy=1, sz=1) => {
+      const m = add(parent, new THREE.SphereGeometry(r, 16, 12), mat, x, y, z);
+      m.scale.set(sx, sy, sz);
+      return m;
+    };
+    const cylMesh = (parent, mat, rt, rb, h, x, y, z, seg=14) =>
+      add(parent, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z);
+
+    // ---------- Carousel structure ----------
+    const carousel = new THREE.Group();
+    scene.add(carousel);
+
+    // Stepped round platform
+    cylMesh(carousel, M.wood, 5.5, 5.6, 0.42, 0, -1.14, 0, 40);
+    cylMesh(carousel, M.brass, 5.62, 5.62, 0.11, 0, -0.88, 0, 40);
+    cylMesh(carousel, M.cream, 5.35, 5.35, 0.06, 0, -0.80, 0, 40);
+    // Platform decorative rim dots
+    for (let i = 0; i < 32; i++) {
+      const a = i / 32 * Math.PI * 2;
+      sphere(carousel, M.bulb, 0.065, Math.cos(a)*5.55, -0.88, Math.sin(a)*5.55);
+    }
+    // Center column
+    cylMesh(carousel, M.brass, 0.62, 0.72, 5.2, 0, 1.75, 0, 20);
+    cylMesh(carousel, M.gold, 0.78, 0.78, 0.16, 0, 4.25, 0, 20);
+
+    // Canopy: alternating red & cream panels from center peak to rim
+    const panels = 16;
+    const peakY = 5.85, rimY = 3.55, rimR = 5.65;
+    for (let i = 0; i < panels; i++) {
+      const a0 = i / panels * Math.PI * 2;
+      const a1 = (i + 1) / panels * Math.PI * 2;
+      const am = (a0 + a1) / 2;
+      const geom = new THREE.BufferGeometry();
+      const verts = new Float32Array([
+        0, peakY, 0,
+        Math.cos(a0)*rimR, rimY, Math.sin(a0)*rimR,
+        Math.cos(a1)*rimR, rimY, Math.sin(a1)*rimR
+      ]);
+      geom.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geom.computeVertexNormals();
+      const mat = (i % 2 === 0) ? M.red : M.cream;
+      mat.side = THREE.DoubleSide;
+      const panel = new THREE.Mesh(geom, mat);
+      panel.castShadow = true; panel.receiveShadow = true;
+      carousel.add(panel);
+      // Scalloped valance + hanging bulb
+      const val = add(carousel, new THREE.SphereGeometry(0.42, 12, 8), (i%2===0)?M.red:M.cream,
+                      Math.cos(am)*rimR, rimY - 0.12, Math.sin(am)*rimR);
+      val.scale.set(1.0, 0.55, 1.0);
+      sphere(carousel, M.bulb, 0.10, Math.cos(am)*(rimR+0.02), rimY - 0.34, Math.sin(am)*(rimR+0.02));
+    }
+    // Rim torus + finial
+    const rim = add(carousel, new THREE.TorusGeometry(rimR, 0.09, 10, 48), M.gold, 0, rimY, 0);
+    rim.rotation.x = Math.PI / 2;
+    cylMesh(carousel, M.gold, 0.03, 0.16, 0.85, 0, peakY + 0.35, 0);
+    sphere(carousel, M.bulb, 0.22, 0, peakY + 0.85, 0);
+
+    // ---------- Horse builder ----------
+    // Local horse coordinates: +Z = forward (head), +Y = up, +X = right.
+    // All parts live in `body` group; each leg is its own pivot group with
+    // the hoof attached at the very bottom of that leg (never floating).
+    function makeHorse(coatMat, saddleMat, maneMat) {
+      const root = new THREE.Group();
+      const body = new THREE.Group(); // bobs vertically
+      root.add(body);
+
+      // Torso: rounded barrel, elongated along Z
+      sphere(body, coatMat, 0.52, 0, 0.18, 0, 0.86, 0.82, 1.72);
+      // Chest & rump rounding
+      sphere(body, coatMat, 0.44, 0, 0.18, 0.72, 0.94, 0.9, 0.85);
+      sphere(body, coatMat, 0.46, 0, 0.18, -0.72, 0.96, 0.92, 0.85);
+
+      // --- Neck & head: one continuous, untwisted forward-upward curve ---
+      // The neck base overlaps the chest sphere so it never detaches.
+      const neck = new THREE.Group();
+      neck.position.set(0, 0.28, 0.68);
+      body.add(neck);
+      // Lower half of neck (thick base buried into the chest)
+      const neckLower = cylMesh(neck, coatMat, 0.27, 0.34, 0.56, 0, 0.22, 0.16, 14);
+      neckLower.rotation.x = -0.96;
+      // Upper half continues smoothly in the same direction (no twist)
+      const neckUpper = cylMesh(neck, coatMat, 0.20, 0.27, 0.52, 0, 0.58, 0.44, 14);
+      neckUpper.rotation.x = -0.96;
+      sphere(neck, coatMat, 0.24, 0, 0.40, 0.30); // smooth neck joint
+      // Mane along the back edge of the neck
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        const m = sphere(neck, maneMat, 0.09, 0, 0.10 + t * 0.72, -0.02 + t * 0.58, 0.65, 1.15, 0.7);
+        m.rotation.x = -0.35;
+      }
+      // Head sits at the upper end of the neck, facing straight forward (+Z)
+      const head = new THREE.Group();
+      head.position.set(0, 0.82, 0.64);
+      neck.add(head);
+      sphere(head, coatMat, 0.23, 0, 0.0, 0.10, 0.86, 0.95, 1.18); // skull, overlaps neck top
+      const muzzle = sphere(head, coatMat, 0.17, 0, -0.10, 0.38, 0.84, 0.75, 1.25); // snout
+      muzzle.rotation.x = 0.18;
+      sphere(head, M.nose, 0.052, 0, -0.11, 0.58); // muzzle tip
+      // Ears upright on top of skull
+      for (const s of [-1, 1]) {
+        const ear = cylMesh(head, coatMat, 0.015, 0.075, 0.24, s * 0.13, 0.25, 0.02, 8);
+        ear.rotation.z = -s * 0.16;
+      }
+      // Eyes on the sides of the skull
+      for (const s of [-1, 1]) sphere(head, M.eye, 0.045, s * 0.19, 0.06, 0.22);
+      // Bridle
+      const strap = add(head, new THREE.TorusGeometry(0.19, 0.022, 6, 18), M.dark, 0, -0.06, 0.42);
+      strap.rotation.y = Math.PI / 2;
+
+      // --- Legs: each leg is a group pivoted at the hip/shoulder ---
+      // Upper leg + lower leg + hoof all parented into the SAME leg group,
+      // so the hoof can never detach or float.
+      const legGroups = [];
+      const legSpecs = [
+        { x: -0.29, z:  0.62, name: 'FL' },
+        { x:  0.29, z:  0.62, name: 'FR' },
+        { x: -0.29, z: -0.64, name: 'BL' },
+        { x:  0.29, z: -0.64, name: 'BR' }
+      ];
+      for (const spec of legSpecs) {
+        const leg = new THREE.Group();
+        leg.position.set(spec.x, -0.02, spec.z);
+        body.add(leg);
+        // Upper leg: from y=0 down to y=-0.74
+        cylMesh(leg, coatMat, 0.135, 0.105, 0.78, 0, -0.38, 0, 10);
+        sphere(leg, coatMat, 0.13, 0, -0.01, 0); // shoulder/hip joint cap
+        // Lower leg: from y=-0.74 down to y=-1.44 (overlaps upper leg)
+        cylMesh(leg, coatMat, 0.095, 0.085, 0.74, 0, -1.10, 0, 10);
+        // Fetlock joint
+        sphere(leg, coatMat, 0.095, 0, -1.45, 0);
+        // Hoof: firmly seated at the bottom tip of the lower leg, overlapping it
+        const hoof = cylMesh(leg, M.hoof, 0.105, 0.135, 0.20, 0, -1.52, 0.015, 10);
+        hoof.scale.set(1, 1, 1.12);
+        // Hoof bottom is at y = -1.62 relative to leg pivot (-0.02) => -1.64 in body space.
+        legGroups.push({ group: leg, phase: (spec.name === 'FR' || spec.name === 'BL') ? 0 : Math.PI });
+      }
+      // Tail attached to rump
+      const tail = new THREE.Group();
+      tail.position.set(0, 0.36, -1.02);
+      body.add(tail);
+      const tailMesh = cylMesh(tail, maneMat, 0.045, 0.10, 0.72, 0, -0.34, -0.08, 8);
+      tailMesh.rotation.x = 0.25;
+      sphere(tail, maneMat, 0.10, 0, -0.70, -0.16, 0.8, 1.2, 0.8);
+
+      // Saddle & saddle blanket on the horse's back
+      const blanket = add(body, new THREE.BoxGeometry(0.78, 0.08, 0.92), saddleMat, 0, 0.58, -0.05);
+      blanket.castShadow = true;
+      const seat = sphere(body, M.dark, 0.36, 0, 0.66, -0.05, 1.05, 0.42, 1.28);
+      add(body, new THREE.TorusGeometry(0.34, 0.035, 6, 14), M.gold, 0, 0.63, 0.36).rotation.x = 0.5;
+
+      return { root, body, neck, head, tail, legGroups, saddleY: 0.70 };
+    }
+
+    // ---------- Quadruped pet builder (cat or dog, non-humanoid) ----------
+    function makePet(kind) {
+      const isCat = kind === 'cat';
+      const main = isCat ? M.catOrange : M.dogTan;
+      const light = isCat ? M.catCream : M.dogCream;
+      const g = new THREE.Group();
+
+      // Horizontal four-legged torso (NOT humanoid)
+      sphere(g, main, 0.32, 0, 0.28, -0.04, 0.88, 0.78, 1.42);
+      sphere(g, light, 0.22, 0, 0.20, 0.20, 0.85, 0.7, 1.0); // chest/belly patch
+
+      // Four short legs + paws, all standing on the saddle (y=0 is saddle top)
+      for (const x of [-0.18, 0.18]) {
+        for (const z of [-0.30, 0.30]) {
+          cylMesh(g, main, 0.075, 0.068, 0.26, x, 0.13, z, 10);
+          sphere(g, light, 0.082, x, 0.035, z + 0.02, 1, 0.65, 1.15); // paw
+        }
+      }
+      // Head at front (+Z)
+      const head = new THREE.Group();
+      head.position.set(0, 0.52, 0.42);
+      g.add(head);
+      sphere(head, main, 0.25, 0, 0, 0, 1.02, 0.95, 0.95);
+      // Muzzle
+      sphere(head, light, isCat ? 0.13 : 0.17, 0, -0.07, 0.21, 1.05, 0.78, isCat ? 0.85 : 1.25);
+      sphere(head, M.nose, 0.045, 0, -0.04, isCat ? 0.32 : 0.37, 1.1, 0.8, 0.8);
+      // Eyes
+      for (const s of [-1, 1]) sphere(head, M.eye, 0.04, s * 0.105, 0.06, 0.21);
+      // Ears: pointed cat ears vs floppy dog ears
+      if (isCat) {
+        for (const s of [-1, 1]) {
+          const ear = cylMesh(head, main, 0.01, 0.095, 0.20, s * 0.15, 0.24, -0.01, 4);
+          ear.rotation.z = -s * 0.18;
+          sphere(head, M.nose, 0.045, s * 0.15, 0.21, 0.03, 0.6, 0.8, 0.35);
+        }
+        // Whiskers
+        for (const s of [-1, 1]) for (const dy of [-0.03, 0.02]) {
+          const w = cylMesh(head, M.cream, 0.006, 0.006, 0.24, s * 0.20, -0.05 + dy, 0.24, 4);
+          w.rotation.z = Math.PI / 2 - s * 0.12;
+          w.rotation.y = s * 0.25;
+        }
+      } else {
+        for (const s of [-1, 1]) {
+          const ear = sphere(head, M.dogDark || M.hoof, 0.10, s * 0.20, 0.04, -0.02, 0.55, 1.45, 0.8);
+          ear.rotation.z = -s * 0.28;
+        }
+        // Floppy tongue hint
+        sphere(head, M.nose, 0.045, 0, -0.14, 0.30, 0.6, 0.5, 1.2);
+      }
+      // Tail
+      const tail = new THREE.Group();
+      tail.position.set(0, 0.36, -0.44);
+      g.add(tail);
+      if (isCat) {
+        // Curved upright cat tail made of small overlapping segments
+        for (let i = 0; i < 5; i++) {
+          sphere(tail, main, 0.055 - i * 0.004, 0, 0.06 + i * 0.10, -0.06 - Math.sin(i * 0.7) * 0.10);
+        }
+      } else {
+        const t = cylMesh(tail, main, 0.04, 0.075, 0.34, 0, 0.12, -0.12, 8);
+        t.rotation.x = -0.9;
+      }
+      return { group: g, head, tail, isCat };
+    }
+
+    // ---------- Assemble 6 mounting points ----------
+    // IMPORTANT: the brass pole sits at radius R + 0.90, radially OUTSIDE
+    // (in FRONT of) the horse & rider. Horses face tangentially (+tangent),
+    // never intersecting the pole, and the pole never pierces an animal.
+    const R = 3.30;
+    const POLE_OUT = 0.95;
+    const mounts = [];
+    const saddleMats = [M.red, M.teal, M.purple, M.red, M.teal, M.purple];
+    for (let k = 0; k < 6; k++) {
+      const ang = k / 6 * Math.PI * 2;
+      const cos = Math.cos(ang), sin = Math.sin(ang);
+      const tangent = new THREE.Vector3(-sin, 0, cos);
+
+      // Brass pole in FRONT of rider (radially outward)
+      const poleR = R + POLE_OUT;
+      cylMesh(carousel, M.brass, 0.075, 0.075, 4.46, cos * poleR, 1.43, sin * poleR, 12);
+      sphere(carousel, M.gold, 0.12, cos * poleR, -0.80, sin * poleR);
+      sphere(carousel, M.gold, 0.12, cos * poleR, 3.66, sin * poleR);
+
+      // Horse mount: positioned at radius R, oriented so +Z (head) faces +tangent
+      const mount = new THREE.Group();
+      mount.position.set(cos * R, -0.77, sin * R);
+      mount.rotation.y = Math.atan2(tangent.x, tangent.z);
+      carousel.add(mount);
+
+      const horseCoat = (k % 2 === 0) ? M.horseWhite : M.horseBay;
+      const horse = makeHorse(horseCoat, saddleMats[k], M.mane);
+      mount.add(horse.root);
+
+      const pet = makePet(k % 2 === 0 ? 'cat' : 'dog');
+      pet.group.position.set(0, horse.saddleY, -0.04);
+      pet.group.rotation.y = 0.0; // quadruped aligned with horse heading
+      horse.body.add(pet.group);
+
+      mounts.push({ horse, pet, phase: k * 1.05 });
+    }
+
+    // ---------- Animation ----------
+    let spinSpeed = 0.40, paused = false, t = 0;
+    $('v5-speed').oninput = e => spinSpeed = +e.target.value / 100;
+    $('v5-toggle').onclick = e => { paused = !paused; e.target.textContent = paused ? 'Play carousel' : 'Pause carousel'; };
+
+    function onResize() {
+      const w = mount.clientWidth, h = mount.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+    new ResizeObserver(onResize).observe(mount);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (activeVersion !== 'v5') return;
+      const dt = 0.016;
+      if (!paused) {
+        t += dt;
+        carousel.rotation.y += spinSpeed * dt * 0.9;
+        for (const m of mounts) {
+          // Gentle carousel-horse vertical bob
+          m.horse.body.position.y = Math.sin(t * 2.2 + m.phase) * 0.075;
+          // Slight neck nod (natural forward/up pose preserved)
+          m.horse.neck.rotation.x = Math.sin(t * 2.2 + m.phase + 0.4) * 0.045;
+          // Legs swing gently around their hip/shoulder pivot, hooves stay attached
+          for (const lg of m.horse.legGroups) {
+            lg.group.rotation.x = Math.sin(t * 2.2 + m.phase + lg.phase) * 0.18;
+          }
+          // Tail sway + pet head tilt
+          m.horse.tail.rotation.z = Math.sin(t * 2.0 + m.phase) * 0.12;
+          m.pet.head.rotation.z = Math.sin(t * 1.7 + m.phase) * 0.08;
+          m.pet.tail.rotation.z = Math.sin(t * 3.4 + m.phase) * 0.18;
+        }
+      }
+      if (autoOrbit) {
+        const a = Math.PI / 4 + t * 0.06;
+        const r = 13.58;
+        camera.position.x = Math.sin(a) * r;
+        camera.position.z = Math.cos(a) * r;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    onResize();
+    animate();
+  }
+})();
+</script>
+</body>
+</html>
